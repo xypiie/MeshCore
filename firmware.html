@@ -9,7 +9,7 @@
 body {margin:0;background:#edf2f5;color:#172d3c;font:16px/1.55 system-ui,sans-serif}
 main {max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
 section {background:white;border:1px solid #d9e2e8;border-radius:.85rem;padding:1.25rem 1.5rem;margin:1rem 0}
-h1,h2,p {margin:0 0 .45em}
+h1,h2,h3,p {margin:0 0 .45em}
 h1 {font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.15}
 h2 {font-size:1.25rem}
 a {color:#075c76;text-underline-offset:.15em}
@@ -50,13 +50,23 @@ the file you downloaded. Follow the prompts to select the USB port and flash.</p
   <li><strong>ESP32 fresh install</strong> Use the <code>-merged.bin</code>
   and keep that suffix. The flasher selects erase mode for this image, which
   can wipe the board’s identity and settings.</li>
-  <li><strong>nRF52</strong> Use the OTA <code>.zip</code> in
-  <strong>Custom Firmware</strong> with a compatible serial DFU bootloader.
-  Alternatively, copy the <code>.uf2</code> to the board’s bootloader drive
-  on boards that support UF2.</li>
-  <li><strong>Wio WM1110</strong> Use the <code>.hex</code> image with the
-  target’s J-Link programming setup.</li>
 </ul>
+<h3 id="nrf52">nRF52 update with the official flasher</h3>
+<p>Use this method if your board has a bootloader that supports USB serial DFU.</p>
+<ol>
+  <li>Download the <strong><code>.zip</code> file</strong> for your exact board
+  and leave it zipped.</li>
+  <li>In the official flasher, choose <strong>Custom Firmware</strong> and
+  select that <code>.zip</code>.</li>
+  <li>If the board is still running its normal firmware, click
+  <strong>Enter DFU mode</strong> and select its USB port. If it does not switch,
+  follow your board’s instructions for entering DFU mode manually.</li>
+  <li>Click <strong>Flash!</strong> and select the board’s DFU USB port.</li>
+</ol>
+<p><strong>UF2 alternative.</strong> If your board supports UF2, put it in
+bootloader mode and copy the <code>.uf2</code> file to the drive it mounts.</p>
+<p><strong>Wio WM1110.</strong> Use the <code>.hex</code> image with the
+target’s J-Link programming setup.</p>
 <h2>Flash RP2040 and STM32 boards</h2>
 <p>For RP2040, copy the <code>.uf2</code> to the drive mounted in BOOTSEL mode.
 For STM32, follow the board’s programming instructions and use the provided
