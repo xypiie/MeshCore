@@ -3,7 +3,6 @@ name: RF lab test release
 on:
   push:
     branches: [experiment/mc-dutycycle]
-    paths: [.github/workflows/rflab-test-release.yml]
 
 permissions:
   contents: read
@@ -12,6 +11,7 @@ concurrency: rflab-test-release
 
 env:
   SOURCE_TAG: rflab-region-priority
+  SOURCE_COMMIT: 6a5620b469a4e7692813a8c19b07dafee884bab6
   FIRMWARE_VERSION: v1.18.0+rflab+txburst+prio_piie
 
 jobs:
@@ -20,16 +20,29 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
+      published: ${{ steps.release.outputs.published }}
     steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$SOURCE_TAG" --json isDraft --jq '.isDraft' | grep -qx false; then
+            echo 'published=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v6
+        if: steps.release.outputs.published != 'true'
         with:
-          ref: ${{ env.SOURCE_TAG }}
+          ref: ${{ env.SOURCE_COMMIT }}
           persist-credentials: false
       - uses: actions/setup-python@v6
+        if: steps.release.outputs.published != 'true'
         with:
           python-version: '3.13'
       - run: pip install platformio
+        if: steps.release.outputs.published != 'true'
       - id: targets
+        if: steps.release.outputs.published != 'true'
         run: |
           bash build.sh get-repeater-firmwares-to-build > targets.txt
           matrix=$(jq -Rsc 'split("\n") | map(select(length > 0)) | unique' targets.txt)
@@ -38,6 +51,7 @@ jobs:
 
   build:
     needs: targets
+    if: needs.targets.outputs.published != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -46,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ env.SOURCE_TAG }}
+          ref: ${{ env.SOURCE_COMMIT }}
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
@@ -110,6 +124,7 @@ jobs:
           TARGETS: ${{ needs.targets.outputs.matrix }}
         run: |
           shopt -s nullglob
+          test "$(gh api "repos/$GH_REPO/commits/$SOURCE_TAG" --jq .sha)" = "$SOURCE_COMMIT"
           files=(release/*)
           count=$(jq length <<< "$TARGETS")
           test "${#files[@]}" -eq "$((count * 2))"
