@@ -1,0 +1,107 @@
+name: RF lab test release
+
+on:
+  push:
+    branches: [experiment/mc-dutycycle]
+    paths: [.github/workflows/rflab-test-release.yml]
+
+permissions:
+  contents: read
+
+concurrency: rflab-test-release
+
+env:
+  SOURCE_TAG: rflab-region-priority
+  FIRMWARE_VERSION: v1.18.0+rflab+txburst+prio_piie
+
+jobs:
+  targets:
+    if: github.repository == 'xypiie/MeshCore'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SOURCE_TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install platformio
+      - id: targets
+        run: |
+          bash build.sh get-repeater-firmwares-to-build > targets.txt
+          matrix=$(jq -Rsc 'split("\n") | map(select(length > 0)) | unique' targets.txt)
+          jq -e 'length > 0' <<< "$matrix" > /dev/null
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SOURCE_TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install platformio
+      - name: Build and verify firmware
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          bash build.sh build-firmware "$TARGET"
+          shopt -s nullglob
+          files=(out/"$TARGET"-*)
+          if (( ${#files[@]} != 2 )); then
+            echo "::error::$TARGET must produce two firmware files."
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            test -s "$file"
+            mv "$file" "${file//+/_}"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: out/
+          if-no-files-found: error
+
+  release:
+    needs: [targets, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGETS: ${{ needs.targets.outputs.matrix }}
+        run: |
+          shopt -s nullglob
+          files=(release/*)
+          count=$(jq length <<< "$TARGETS")
+          test "${#files[@]}" -eq "$((count * 2))"
+          (cd release && sha256sum -- * > SHA256SUMS)
+          cat > release-notes.md <<'EOF'
+          Experimental MeshCore repeater firmware built from `rflab-region-priority`.
+          It includes the rolling airtime limiter, configurable burst capacity,
+          and preferred-region airtime reservations. The repeater also includes
+          the USB-only RF load generator from the measurement firmware.
+          Use that command only in an attended, shielded lab.
+
+          [Firmware selection and flashing instructions](https://xypiie.github.io/MeshCore/firmware.html)
+          EOF
+          gh release create "$SOURCE_TAG" release/* --verify-tag --prerelease \
+            --title "MeshCore RF lab test release" --notes-file release-notes.md
