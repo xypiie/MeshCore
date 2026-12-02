@@ -56,7 +56,27 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          bash build.sh build-firmware "$TARGET"
+          set -o pipefail
+          if [[ "$TARGET" == ThinkNode_M8_repeater ]]; then
+            # Use the sensor source filter from upstream MeshCore PR #3509.
+            cat > platformio.local.ini <<'EOF'
+          [env:ThinkNode_M8_repeater]
+          build_src_filter =
+            ${ThinkNode_M8.build_src_filter}
+            +<helpers/sensors>
+            +<../examples/simple_repeater/*.cpp>
+          EOF
+          fi
+          if ! bash build.sh build-firmware "$TARGET" 2>&1 | tee build.log; then
+            errors=$(grep -Ei 'fatal error|undefined reference|error:' build.log | tail -10 | paste -sd ';' - || true)
+            echo "::error::$TARGET build failed. $errors"
+            exit 1
+          fi
+          if [[ "$TARGET" == wio_wm1110_repeater ]]; then
+            # The target uses J-Link and does not produce a serial DFU zip.
+            firmware=(out/"$TARGET"-*.uf2)
+            cp ".pio/build/$TARGET/firmware.hex" "${firmware[0]%.uf2}.hex"
+          fi
           shopt -s nullglob
           files=(out/"$TARGET"-*)
           if (( ${#files[@]} != 2 )); then
@@ -100,6 +120,11 @@ jobs:
           and preferred-region airtime reservations. The repeater also includes
           the USB-only RF load generator from the measurement firmware.
           Use that command only in an attended, shielded lab.
+
+          The ThinkNode M8 build includes the sensor source filter from
+          [upstream PR #3509](https://github.com/meshcore-dev/MeshCore/pull/3509)
+          as a build-time override. The Wio WM1110 download includes an Intel
+          HEX image for J-Link instead of a serial DFU ZIP.
 
           [Firmware selection and flashing instructions](https://xypiie.github.io/MeshCore/firmware.html)
           EOF
