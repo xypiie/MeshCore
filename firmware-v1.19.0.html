@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeshCore RF lab firmware based on v1.19.0</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#edf2f5;color:#172d3c;font:16px/1.55 system-ui,sans-serif}
+main {max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+section {background:white;border:1px solid #d9e2e8;border-radius:.85rem;padding:1.25rem 1.5rem;margin:1rem 0}
+h1,h2,h3,p {margin:0 0 .45em}
+h1 {font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.15}
+h2 {font-size:1.25rem}
+a {color:#075c76;text-underline-offset:.15em}
+input {font:inherit;padding:.35rem .55rem;width:min(100%,25rem)}
+li + li {margin-top:.4em}
+li {overflow-wrap:anywhere}
+</style>
+</head>
+<body><main>
+<p><a href="index.html">MeshCore repeater airtime lab</a></p>
+<h1>MeshCore RF lab firmware based on v1.19.0</h1>
+<p>Experimental firmware with the rolling airtime limiter, configurable burst
+capacity, and preferred-region airtime reservations.</p>
+<p>Source <a href="https://github.com/xypiie/MeshCore/tree/rflab-region-priority-v1.19.0"><code>rflab-region-priority-v1.19.0</code></a>
+· <a href="https://github.com/xypiie/MeshCore/commit/c889e1b1c17336d999ecbaf8ac6601ea7c6b7a60"><code>c889e1b1</code></a></p>
+<section>
+<h2>Download firmware</h2>
+<p>Match the filename to your exact board and radio variant. SHA-256 checksums
+are listed with the downloads.</p>
+<p><a href="https://github.com/xypiie/MeshCore/releases/tag/rflab-region-priority-v1.19.0">Open the GitHub prerelease and downloads</a></p>
+<div id="downloads" hidden>
+  <label for="filter">Find a board</label>
+  <input id="filter" type="search" placeholder="e.g. Heltec_v3">
+  <p id="download-status" aria-live="polite"></p>
+  <ul id="files"></ul>
+</div>
+</section>
+<section>
+<h2>Flash ESP32 and nRF52 boards</h2>
+<p>Connect the board over USB and open the
+<a href="https://flasher.meshcore.io/">official MeshCore flasher</a>
+in desktop Chrome or Edge. Choose <strong>Custom Firmware</strong> and select
+the file you downloaded. Follow the prompts to select the USB port and flash.</p>
+<ul>
+  <li><strong>ESP32 update</strong> Use the application <code>.bin</code> on an
+  existing installation with the same partition layout. Leave
+  <strong>Erase device</strong> unchecked to preserve the identity and settings.</li>
+  <li><strong>ESP32 fresh install</strong> Use the <code>-merged.bin</code>
+  and keep that suffix. The flasher selects erase mode for this image, which
+  can wipe the board’s identity and settings.</li>
+</ul>
+<h3 id="nrf52">nRF52 update with the official flasher</h3>
+<p>Use this method if your board has a bootloader that supports USB serial DFU.</p>
+<ol>
+  <li>Download the <strong><code>.zip</code> file</strong> for your exact board
+  and leave it zipped.</li>
+  <li>In the official flasher, choose <strong>Custom Firmware</strong> and
+  select that <code>.zip</code>.</li>
+  <li>If the board is still running its normal firmware, click
+  <strong>Enter DFU mode</strong> and select its USB port. If it does not switch,
+  follow your board’s instructions for entering DFU mode manually.</li>
+  <li>Click <strong>Flash!</strong> and select the board’s DFU USB port.</li>
+</ol>
+<p><strong>UF2 alternative.</strong> If your board supports UF2, put it in
+bootloader mode and copy the <code>.uf2</code> file to the drive it mounts.</p>
+<p><strong>Wio WM1110.</strong> Use the <code>.hex</code> image with the
+target’s J-Link programming setup.</p>
+<h2>Flash RP2040 and STM32 boards</h2>
+<p>For RP2040, copy the <code>.uf2</code> to the drive mounted in BOOTSEL mode.
+For STM32, follow the board’s programming instructions and use the provided
+<code>.hex</code> or <code>.bin</code> format as directed.</p>
+</section>
+<section>
+<h2>About this test build</h2>
+<p>The airtime measurements in the reports used a Heltec V3. The other binaries
+are build targets for testing on their respective hardware. The repeater includes
+the USB-only RF load generator used for the measurements. Use it only in an
+attended, shielded lab.</p>
+<p><a href="analysis.html">Airtime analysis</a> ·
+<a href="region_priority_analysis.html">Region priority analysis</a></p>
+</section>
+</main>
+<script>
+const releaseApi = 'https://api.github.com/repos/xypiie/MeshCore/releases';
+const downloads = document.querySelector('#downloads');
+const filter = document.querySelector('#filter');
+const files = document.querySelector('#files');
+const status = document.querySelector('#download-status');
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Release downloads are unavailable');
+  return response.json();
+}
+
+async function loadFiles() {
+  const release = await getJson(releaseApi + '/tags/rflab-region-priority-v1.19.0');
+  const assets = [];
+  for (let page = 1; ; page++) {
+    const batch = await getJson(releaseApi + '/' + release.id + '/assets?per_page=100&page=' + page);
+    assets.push(...batch);
+    if (batch.length < 100) break;
+  }
+  assets.sort((a, b) => a.name.localeCompare(b.name));
+
+  function showMatches() {
+    const query = filter.value.trim().toLowerCase().replaceAll(' ', '_');
+    const matches = assets.filter(asset => asset.name.toLowerCase().includes(query));
+    files.replaceChildren(...matches.map(asset => {
+      const link = document.createElement('a');
+      link.href = asset.browser_download_url;
+      link.textContent = asset.name;
+      const row = document.createElement('li');
+      row.append(link);
+      return row;
+    }));
+    status.textContent = matches.length === 0 ? 'No matching files.' : matches.length + ' files';
+  }
+
+  filter.addEventListener('input', showMatches);
+  showMatches();
+  downloads.hidden = false;
+}
+
+loadFiles().catch(() => {
+  status.textContent = 'The file list is unavailable here. Check the GitHub prerelease link above.';
+  filter.disabled = true;
+  downloads.hidden = false;
+});
+</script>
+</body>
+</html>
