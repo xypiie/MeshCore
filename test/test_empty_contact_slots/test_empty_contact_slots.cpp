@@ -2,16 +2,9 @@
 #include <cstring>
 #include <ed_25519.h>
 
-#include "Dispatcher.cpp"
 #include "Mesh.cpp"
 #include "helpers/AdvertDataHelpers.cpp"
 #include "helpers/BaseChatMesh.cpp"
-
-void StrHelper::strncpy(char* dest, const char* src, size_t buf_sz) {
-  if (buf_sz == 0) return;
-  std::strncpy(dest, src, buf_sz - 1);
-  dest[buf_sz - 1] = 0;
-}
 
 namespace mesh {
 
@@ -73,6 +66,8 @@ public:
   void free(mesh::Packet*) override {}
   void queueOutbound(mesh::Packet*, uint8_t, uint32_t) override {}
   mesh::Packet* getNextOutbound(uint32_t) override { return nullptr; }
+  const mesh::Packet* peekNextOutbound(uint32_t) const override { return nullptr; }
+  int nextOutboundIndex(uint32_t, PacketFilter, void*) const override { return -1; }
   int getOutboundCount(uint32_t) const override { return 0; }
   int getOutboundTotal() const override { return 0; }
   int getFreeCount() const override { return 16; }
@@ -80,6 +75,7 @@ public:
   mesh::Packet* removeOutboundByIdx(int) override { return nullptr; }
   void queueInbound(mesh::Packet*, uint32_t) override {}
   mesh::Packet* getNextInbound(uint32_t) override { return nullptr; }
+  mesh::Packet* removeLastInbound(PacketFilter, void*) override { return nullptr; }
 };
 
 class DummyMeshTables : public mesh::MeshTables {
