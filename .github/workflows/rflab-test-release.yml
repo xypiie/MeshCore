@@ -43,7 +43,11 @@ jobs:
         if: steps.release.outputs.published != 'true'
       - id: targets
         if: steps.release.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          test "$(gh api "repos/$GH_REPO/commits/$SOURCE_TAG" --jq .sha)" = "$SOURCE_COMMIT"
           bash build.sh get-repeater-firmwares-to-build > targets.txt
           matrix=$(jq -Rsc 'split("\n") | map(select(length > 0)) | unique' targets.txt)
           jq -e 'length > 0' <<< "$matrix" > /dev/null
