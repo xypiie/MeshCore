@@ -1,18 +1,18 @@
-name: RF lab test release
+name: RF lab v1.19.0 test release
 
 on:
   push:
-    branches: [experiment/mc-dutycycle]
+    branches: [experimental-v1.19.0/mc-dutycycle]
 
 permissions:
   contents: read
 
-concurrency: rflab-test-release
+concurrency: rflab-test-release-v1.19.0
 
 env:
-  SOURCE_TAG: rflab-region-priority
-  SOURCE_COMMIT: 6a5620b469a4e7692813a8c19b07dafee884bab6
-  FIRMWARE_VERSION: v1.18.0+rflab+txburst+prio_piie
+  SOURCE_TAG: rflab-region-priority-v1.19.0
+  SOURCE_COMMIT: c889e1b1c17336d999ecbaf8ac6601ea7c6b7a60
+  FIRMWARE_VERSION: v1.19.0+rflab+txburst+prio_piie
 
 jobs:
   targets:
@@ -71,16 +71,6 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -o pipefail
-          if [[ "$TARGET" == ThinkNode_M8_repeater ]]; then
-            # Use the sensor source filter from upstream MeshCore PR #3509.
-            cat > platformio.local.ini <<'EOF'
-          [env:ThinkNode_M8_repeater]
-          build_src_filter =
-            ${ThinkNode_M8.build_src_filter}
-            +<helpers/sensors>
-            +<../examples/simple_repeater/*.cpp>
-          EOF
-          fi
           if ! bash build.sh build-firmware "$TARGET" 2>&1 | tee build.log; then
             errors=$(grep -Ei 'fatal error|undefined reference|error:' build.log | tail -10 | paste -sd ';' - || true)
             echo "::error::$TARGET build failed. $errors"
@@ -130,18 +120,18 @@ jobs:
           test "${#files[@]}" -eq "$((count * 2))"
           (cd release && sha256sum -- * > SHA256SUMS)
           cat > release-notes.md <<'EOF'
-          Experimental MeshCore repeater firmware built from `rflab-region-priority`.
+          Experimental repeater firmware based on MeshCore `repeater-v1.19.0`.
           It includes the rolling airtime limiter, configurable burst capacity,
           and preferred-region airtime reservations. The repeater also includes
           the USB-only RF load generator from the measurement firmware.
           Use that command only in an attended, shielded lab.
 
-          The ThinkNode M8 build includes the sensor source filter from
-          [upstream PR #3509](https://github.com/meshcore-dev/MeshCore/pull/3509)
-          as a build-time override. The Wio WM1110 download includes an Intel
-          HEX image for J-Link instead of a serial DFU ZIP.
+          The Wio WM1110 download includes an Intel HEX image for J-Link.
 
-          [Firmware selection and flashing instructions](https://xypiie.github.io/MeshCore/firmware.html)
+          In the [official MeshCore flasher](https://flasher.meshcore.io/),
+          select Custom Firmware and choose the app-only .bin for an ESP32
+          update or the .zip for nRF52 USB DFU. Use a board-specific loader
+          for RP2040, STM32, and Wio WM1110.
           EOF
           gh release create "$SOURCE_TAG" release/* --verify-tag --prerelease \
-            --title "MeshCore RF lab test release" --notes-file release-notes.md
+            --title "MeshCore RF lab v1.19.0 test release" --notes-file release-notes.md
