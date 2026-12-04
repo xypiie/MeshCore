@@ -1,8 +1,6 @@
 name: RF lab v1.19.0 test release
 
-on:
-  push:
-    branches: [experimental-v1.19.0/mc-dutycycle]
+on: push
 
 permissions:
   contents: read
@@ -16,7 +14,9 @@ env:
 
 jobs:
   targets:
-    if: github.repository == 'xypiie/MeshCore'
+    if: >-
+      github.repository == 'xypiie/MeshCore' &&
+      github.ref == 'refs/heads/experimental-v1.19.0/mc-dutycycle'
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
